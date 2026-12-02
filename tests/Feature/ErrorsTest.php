@@ -271,10 +271,12 @@ class ErrorsTest extends TestCase
     public function test_option_per_service_origin(): void
     {
         Log::error('Something broke');
+        $this->tracker()->flush();
 
         $this->allow();
         $this->assertSame(['version' => 1, 'enabled' => false], $this->extension());
 
+        // Same list once normalised: same counters.
         $this->allow(' HTTPS://Service.Example:443/ ');
         $extension = $this->extension();
         $this->assertTrue($extension['enabled']);
@@ -283,6 +285,56 @@ class ErrorsTest extends TestCase
 
         $this->allow('https://other.example', 'https://service.example:8443');
         $this->assertSame(['version' => 1, 'enabled' => false], $this->extension());
+    }
+
+    public function test_changing_the_services_starts_from_empty_counters(): void
+    {
+        Log::error('Something broke');
+        $this->assertSame('2026-12-04T13:12:05Z', $this->extension()['collecting_since']);
+
+        // Another service added: everything since collecting_since must have
+        // been counted for this list, so it starts again.
+        Carbon::setTestNow('2026-12-04 14:00:00 UTC');
+        $this->allow('https://service.example', 'https://other.example');
+        $extension = $this->extension();
+        $this->assertNull($extension['collecting_since']);
+        $this->assertSame(0, $extension['days'][0]['totals']['error']);
+
+        Log::error('Something else broke');
+        $extension = $this->extension();
+        $this->assertSame('2026-12-04T14:00:00Z', $extension['collecting_since']);
+        $this->assertSame(1, $extension['days'][0]['totals']['error']);
+
+        // The order does not matter.
+        $this->allow('https://other.example', 'https://service.example');
+        $this->assertSame('2026-12-04T14:00:00Z', $this->extension()['collecting_since']);
+
+        // Back to the first list within the expiry: its old counters (and its
+        // old collecting_since) are found again. Documented limit, like a
+        // pause with the same list: run --reset in that case.
+        $this->allow('https://service.example');
+        $this->assertSame('2026-12-04T13:12:05Z', $this->extension()['collecting_since']);
+    }
+
+    public function test_reset_starts_from_empty_counters(): void
+    {
+        Log::error('Something broke');
+        $this->createPairing();
+        $this->assertSame(1, $this->extension()['days'][0]['totals']['error']);
+
+        Carbon::setTestNow('2026-12-04 16:00:00 UTC');
+        $this->artisan('site-portrait:errors', ['--reset' => true])
+            ->expectsOutputToContain('Counters reset')
+            ->assertSuccessful();
+
+        $extension = $this->extension();
+        $this->assertNull($extension['collecting_since']);
+        $this->assertSame(0, $extension['days'][0]['totals']['error']);
+
+        Log::error('Something broke again');
+        $extension = $this->extension();
+        $this->assertSame('2026-12-04T16:00:00Z', $extension['collecting_since']);
+        $this->assertSame(1, $extension['days'][0]['totals']['error']);
     }
 
     public function test_portrait_contains_the_extension_and_no_message_nor_path(): void

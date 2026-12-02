@@ -120,7 +120,9 @@ return [
     | the services listed here, by origin (e.g. https://continuum.example):
     | comma-separated in SITE_PORTRAIT_ERROR_SERVICES. Other services get
     | {"version": 1, "enabled": false}. While the list is empty, nothing is
-    | counted and nothing is hooked into the logger.
+    | counted and nothing is hooked into the logger. Changing the list starts
+    | from empty counters; after a pause with the same list, run
+    | "php artisan site-portrait:errors --reset".
     |
     */
 

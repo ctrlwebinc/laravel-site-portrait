@@ -28,7 +28,10 @@ First stable release.
   and deprecations, grouped per UTC day (today and yesterday), counters and
   search markers only. Counted and shared only when
   `SITE_PORTRAIT_ERROR_SERVICES` lists the service (empty by default: no
-  cost); `site-portrait:errors` shows the state.
+  cost). `collecting_since` means every error since that date was counted:
+  changing the list of services starts from empty counters, and
+  `site-portrait:errors --reset` does it after a pause;
+  `site-portrait:errors` shows the state.
 
 [Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.0...HEAD
 [1.0.0]: https://github.com/ctrlwebinc/laravel-site-portrait/releases/tag/1.0.0

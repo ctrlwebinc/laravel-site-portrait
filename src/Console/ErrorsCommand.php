@@ -16,13 +16,25 @@ use Illuminate\Support\Carbon;
  */
 class ErrorsCommand extends Command
 {
-    protected $signature = 'site-portrait:errors';
+    protected $signature = 'site-portrait:errors
+        {--reset : Start again from empty counters (e.g. after pausing the collection with the same services)}';
 
     protected $description = 'Show the error counters and for which service they are shared';
 
     public function handle(PairingManager $pairings, ErrorsExtension $extension, ErrorTracker $tracker, ErrorStore $store): int
     {
         $tracker->flush();
+
+        if ($this->option('reset')) {
+            try {
+                $store->reset();
+            } catch (\Throwable $e) {
+                $this->components->error('The counters could not be reset: '.$e->getMessage());
+
+                return self::FAILURE;
+            }
+            $this->components->info('Counters reset: collecting_since restarts with the next error counted.');
+        }
 
         $allowed = ErrorsExtension::allowedOrigins();
         $pairing = $pairings->active();

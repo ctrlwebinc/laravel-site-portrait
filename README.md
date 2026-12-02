@@ -90,7 +90,7 @@ Non-interactive pairing (deployment scripts): `--scopes=server,database --yes`.
 | `site-portrait:disconnect` | Revoke locally, then notify the service. |
 | `site-portrait:forget` | Delete the pairing locally without notifying anyone. |
 | `site-portrait:prune` | Delete expired nonces, old log entries and stale authorizations. |
-| `site-portrait:errors` | Error counters of today and yesterday, and the services they are shared with. |
+| `site-portrait:errors [--reset]` | Error counters of today and yesterday, and the services they are shared with; `--reset` starts again from empty counters. |
 
 When uninstalling the package, run
 `php artisan site-portrait:disconnect --reason=plugin_uninstalled` first.
@@ -150,12 +150,27 @@ command that boots with the option enabled; `collecting_since` is the date of
 the first occurrence counted after that (`null` until then). Errors from
 before the activation are never counted.
 
+`collecting_since` means "every error since this date has been counted".
+The counters are kept per list of allowed services: adding, removing or
+changing a service starts from empty counters and a new `collecting_since`
+(the order and the spelling of the origins do not matter). A process still
+running with the previous list (a queue worker not restarted yet) keeps
+writing to the previous counters, which are no longer read.
+
+**After pausing the collection**, run `php artisan site-portrait:errors --reset`
+when you enable it again with the same services (or go back to a list used
+in the last three days). The package does not see the pause, since nothing
+runs while the option is empty: without `--reset`, `collecting_since` would
+keep its date from before the pause and the totals would miss the errors of
+the pause.
+
 Limits:
 
 - Counters live in the cache (`SITE_PORTRAIT_ERROR_CACHE_STORE`, default
   store). Clearing the cache resets them, and `collecting_since` with them.
-  After disabling then enabling the option again, `collecting_since` keeps
-  its first date unless the cache was cleared in between.
+- The option is read when a process boots: after changing
+  `SITE_PORTRAIT_ERROR_SERVICES`, clear or rebuild the configuration cache
+  and restart the queue workers (`queue:restart`).
 - The `file` cache store has no atomic increment: concurrent processes can
   lose a few occurrences. Redis, Memcached and the database store are exact.
 - Rotating `APP_KEY` changes every `message_hash` and group id: the groups

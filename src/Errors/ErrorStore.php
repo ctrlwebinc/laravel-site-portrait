@@ -12,6 +12,12 @@ use Illuminate\Support\Carbon;
  * Daily error counters in the application cache, shared by every process
  * (web requests, queue workers, scheduler). One set of keys per UTC day,
  * kept about three days.
+ *
+ * The keys live in a namespace derived from the list of allowed services and
+ * from a reset generation: changing the list or resetting starts from empty
+ * counters (and a new collecting_since), the old keys simply expire. A
+ * process still running with the previous configuration writes into the old
+ * namespace, which nobody reads.
  */
 class ErrorStore
 {
@@ -44,18 +50,23 @@ class ErrorStore
      */
     public function write(array $groups, array $totals): void
     {
+        if (ErrorsExtension::allowedOrigins() === []) {
+            return; // Option disabled since the process started: nobody would read them.
+        }
+
         $cache = $this->repository();
+        $prefix = $this->prefix($cache);
 
         // First counted occurrence: the start of the collection.
         $first = min(array_column($groups, 'first') ?: [Carbon::now('UTC')->getTimestamp()]);
-        $cache->add(self::PREFIX.'since', $first, null);
+        $cache->add($prefix.'since', $first, null);
 
         foreach ($totals as $key => $count) {
-            $this->add($cache, self::PREFIX.$key, $count);
+            $this->add($cache, $prefix.$key, $count);
         }
 
         foreach ($groups as $entry) {
-            $day = self::PREFIX.$entry['date'].'|'.$entry['kind'];
+            $day = $prefix.$entry['date'].'|'.$entry['kind'];
             $id = (string) $entry['group']['id'];
             $base = $day.'|g|'.$id;
 
@@ -80,14 +91,40 @@ class ErrorStore
     }
 
     /**
-     * Date of the first occurrence counted since the option was enabled (and
-     * since the cache was last cleared), as a timestamp; null before.
+     * Date of the first occurrence counted with the current list of services
+     * (since the last reset or cache clear), as a timestamp; null before.
      */
     public function since(): ?int
     {
-        $since = $this->repository()->get(self::PREFIX.'since');
+        $cache = $this->repository();
+        $since = $cache->get($this->prefix($cache).'since');
 
         return is_numeric($since) ? (int) $since : null;
+    }
+
+    /**
+     * Starts again from empty counters and a new collecting_since, for the
+     * current list of services (site-portrait:errors --reset).
+     */
+    public function reset(): void
+    {
+        $cache = $this->repository();
+        if (! $cache->add(self::PREFIX.'generation', 1, null)) {
+            $cache->increment(self::PREFIX.'generation');
+        }
+    }
+
+    /**
+     * Namespace of the current counters: one per list of allowed services
+     * (normalised, order-independent) and per reset generation.
+     */
+    public function prefix(?Repository $cache = null): string
+    {
+        $origins = ErrorsExtension::allowedOrigins();
+        sort($origins);
+        $generation = ($cache ?? $this->repository())->get(self::PREFIX.'generation');
+
+        return self::PREFIX.substr(hash('sha256', implode(',', $origins)), 0, 12).':'.(is_numeric($generation) ? (int) $generation : 0).':';
     }
 
     /**
@@ -98,27 +135,28 @@ class ErrorStore
     public function day(string $date): array
     {
         $cache = $this->repository();
+        $prefix = $this->prefix($cache).$date.'|';
 
         $keys = [];
         foreach (self::LEVELS as $level) {
-            $keys[] = self::PREFIX.$date.'|'.self::KIND_ERRORS.'|'.$level;
+            $keys[] = $prefix.self::KIND_ERRORS.'|'.$level;
         }
-        $keys[] = self::PREFIX.$date.'|'.self::KIND_DEPRECATIONS.'|deprecated';
+        $keys[] = $prefix.self::KIND_DEPRECATIONS.'|deprecated';
         $values = $cache->many($keys);
 
         $totals = [];
         foreach (self::LEVELS as $level) {
-            $totals[$level] = (int) ($values[self::PREFIX.$date.'|'.self::KIND_ERRORS.'|'.$level] ?? 0);
+            $totals[$level] = (int) ($values[$prefix.self::KIND_ERRORS.'|'.$level] ?? 0);
         }
-        [$groups, $count] = $this->groups($cache, $date, self::KIND_ERRORS);
-        [$deprecations, $deprecationsCount] = $this->groups($cache, $date, self::KIND_DEPRECATIONS);
+        [$groups, $count] = $this->groups($cache, $prefix.self::KIND_ERRORS);
+        [$deprecations, $deprecationsCount] = $this->groups($cache, $prefix.self::KIND_DEPRECATIONS);
 
         return [
             'totals' => $totals,
             'groups' => $groups,
             'groups_count' => $count,
             'deprecations' => [
-                'total' => (int) ($values[self::PREFIX.$date.'|'.self::KIND_DEPRECATIONS.'|deprecated'] ?? 0),
+                'total' => (int) ($values[$prefix.self::KIND_DEPRECATIONS.'|deprecated'] ?? 0),
                 'groups' => $deprecations,
                 'groups_count' => $deprecationsCount,
             ],
@@ -126,13 +164,12 @@ class ErrorStore
     }
 
     /**
-     * Groups of one day and kind, most frequent first.
+     * Groups of one day and kind ($day: prefix, date and kind), most frequent first.
      *
      * @return array{0: list<array<string, mixed>>, 1: int} groups, number of distinct groups seen
      */
-    protected function groups(Repository $cache, string $date, string $kind): array
+    protected function groups(Repository $cache, string $day): array
     {
-        $day = self::PREFIX.$date.'|'.$kind;
         $count = (int) $cache->get($day.'|n', 0);
         $slots = min($count, self::MAX_GROUPS);
         if ($slots === 0) {

@@ -10,6 +10,7 @@ use Ctrlweb\SitePortrait\Errors\ErrorStore;
 use Ctrlweb\SitePortrait\Errors\ErrorTracker;
 use Ctrlweb\SitePortrait\Tests\Concerns\ActsAsService;
 use Ctrlweb\SitePortrait\Tests\TestCase;
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -30,8 +31,19 @@ class ErrorsDisabledTest extends TestCase
 
         $this->assertFalse($this->app->resolved(ErrorTracker::class), 'no listener: the tracker is never created');
         $this->assertNotContains(DeprecationTap::class, (array) config('logging.channels.deprecations.tap'));
-        $this->assertNull(Cache::get(ErrorStore::PREFIX.'since'));
+        $this->assertNull($this->app->make(ErrorStore::class)->since());
+        $this->assertSame([], $this->errorKeys(), 'nothing written to the cache');
 
         $this->assertSame(['version' => 1, 'enabled' => false], $this->app->make(ErrorsExtension::class)->build($this->createPairing()));
+    }
+
+    /** @return list<string> keys of the error counters in the array cache store */
+    protected function errorKeys(): array
+    {
+        $store = Cache::getStore();
+        $this->assertInstanceOf(ArrayStore::class, $store);
+        $storage = (new \ReflectionProperty(ArrayStore::class, 'storage'))->getValue($store);
+
+        return array_values(array_filter(array_keys($storage), fn (string $key) => str_starts_with($key, ErrorStore::PREFIX)));
     }
 }
