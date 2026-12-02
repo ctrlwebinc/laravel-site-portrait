@@ -28,7 +28,8 @@ First stable release.
   and deprecations, grouped per UTC day (today and yesterday), counters and
   search markers only. Counted and shared only when
   `SITE_PORTRAIT_ERROR_SERVICES` lists the service (empty by default: no
-  cost). `collecting_since` means every error since that date was counted:
+  cost). `collecting_since` means every error since that date was counted
+  (the boot of the first process with the option, never null when shared):
   changing the list of services starts from empty counters, and
   `site-portrait:errors --reset` does it after a pause;
   `site-portrait:errors` shows the state.

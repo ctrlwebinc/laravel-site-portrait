@@ -33,7 +33,7 @@ class ErrorsCommand extends Command
 
                 return self::FAILURE;
             }
-            $this->components->info('Counters reset: collecting_since restarts with the next error counted.');
+            $this->components->info('Counters reset: collecting since now.');
         }
 
         $allowed = ErrorsExtension::allowedOrigins();
@@ -46,7 +46,7 @@ class ErrorsCommand extends Command
 
         try {
             $since = $store->since();
-            $this->components->twoColumnDetail('Counting since', $since !== null ? Carbon::createFromTimestampUTC($since)->format('Y-m-d H:i:s').' UTC' : 'no error counted yet');
+            $this->components->twoColumnDetail('Counting since', $since !== null ? Carbon::createFromTimestampUTC($since)->format('Y-m-d H:i:s').' UTC' : 'not started');
 
             $today = Carbon::now('UTC');
             foreach ([$today->format('Y-m-d'), $today->copy()->subDay()->format('Y-m-d')] as $date) {

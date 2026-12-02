@@ -45,6 +45,13 @@ class ErrorsTest extends TestCase
         $this->app->instance(ErrorLocator::class, new ErrorLocator(self::ROOT));
         $this->app->forgetInstance(ErrorTracker::class);
         Carbon::setTestNow('2026-12-04 13:12:05 UTC');
+        $this->bootedAt('2026-12-04 13:12:05');
+    }
+
+    /** Simulates the boot of a process with the current configuration. */
+    private function bootedAt(string $time): void
+    {
+        $this->app->make(ErrorStore::class)->bootedAt = Carbon::parse($time, 'UTC')->getTimestamp();
     }
 
     protected function tearDown(): void
@@ -248,24 +255,34 @@ class ErrorsTest extends TestCase
         $this->assertSame(100, $this->app->make(ErrorStore::class)->day('2026-12-04')['totals']['error']);
     }
 
-    public function test_collecting_since_is_the_first_counted_occurrence(): void
+    public function test_collecting_since_is_the_boot_of_the_first_process(): void
     {
-        $this->assertNull($this->extension()['collecting_since'], 'nothing counted yet');
-        $this->assertSame(0, $this->extension()['days'][0]['totals']['error']);
+        $store = $this->app->make(ErrorStore::class);
+        $this->assertNull($store->since(), 'not recorded before the end of the first request');
+
+        // End of the first request: recorded even without any error.
+        Carbon::setTestNow('2026-12-04 13:12:06 UTC');
+        $this->app->terminate();
+        $this->assertSame(Carbon::parse('2026-12-04 13:12:05 UTC')->getTimestamp(), $store->since());
 
         Carbon::setTestNow('2026-12-04 15:00:00 UTC');
-        Log::warning('Disk almost full');
-        Carbon::setTestNow('2026-12-04 15:00:03 UTC');
-        Log::error('Disk full');
-        Carbon::setTestNow('2026-12-04 18:00:00 UTC');
-
         $extension = $this->extension();
-        $this->assertSame('2026-12-04T15:00:00Z', $extension['collecting_since']);
+        $this->assertSame('2026-12-04T13:12:05Z', $extension['collecting_since'], 'no error since then');
+        $this->assertSame(0, $extension['days'][0]['totals']['error']);
         $this->assertSame(['warning', 'error', 'critical', 'alert', 'emergency'], array_keys($extension['days'][0]['totals']));
         $this->assertSame(['warning', 'error', 'critical', 'alert', 'emergency'], array_keys($extension['days'][1]['totals']));
 
-        Log::error('Later');
-        $this->assertSame('2026-12-04T15:00:00Z', $this->extension()['collecting_since'], 'kept');
+        // Later processes do not move it.
+        $this->bootedAt('2026-12-04 17:00:00');
+        Log::error('Disk full');
+        $this->assertSame('2026-12-04T13:12:05Z', $this->extension()['collecting_since'], 'kept');
+    }
+
+    public function test_collecting_since_is_never_null_in_the_portrait(): void
+    {
+        // A process that has not recorded it yet (the portrait request itself
+        // may be the first one): recorded when building the portrait.
+        $this->assertSame('2026-12-04T13:12:05Z', $this->extension()['collecting_since']);
     }
 
     public function test_option_per_service_origin(): void
@@ -292,12 +309,15 @@ class ErrorsTest extends TestCase
         Log::error('Something broke');
         $this->assertSame('2026-12-04T13:12:05Z', $this->extension()['collecting_since']);
 
-        // Another service added: everything since collecting_since must have
-        // been counted for this list, so it starts again.
+        // Another service added (processes boot with the new list): everything
+        // since collecting_since must have been counted for this list, so it
+        // starts again.
         Carbon::setTestNow('2026-12-04 14:00:00 UTC');
         $this->allow('https://service.example', 'https://other.example');
+        $this->bootedAt('2026-12-04 14:00:00');
+        Carbon::setTestNow('2026-12-04 14:30:00 UTC');
         $extension = $this->extension();
-        $this->assertNull($extension['collecting_since']);
+        $this->assertSame('2026-12-04T14:00:00Z', $extension['collecting_since']);
         $this->assertSame(0, $extension['days'][0]['totals']['error']);
 
         Log::error('Something else broke');
@@ -327,8 +347,9 @@ class ErrorsTest extends TestCase
             ->expectsOutputToContain('Counters reset')
             ->assertSuccessful();
 
+        Carbon::setTestNow('2026-12-04 17:00:00 UTC');
         $extension = $this->extension();
-        $this->assertNull($extension['collecting_since']);
+        $this->assertSame('2026-12-04T16:00:00Z', $extension['collecting_since'], 'the time of the reset');
         $this->assertSame(0, $extension['days'][0]['totals']['error']);
 
         Log::error('Something broke again');

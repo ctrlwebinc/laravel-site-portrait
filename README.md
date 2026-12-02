@@ -145,12 +145,15 @@ bindings, headers).
 
 Nothing is counted, and nothing is hooked into the logger, while
 `SITE_PORTRAIT_ERROR_SERVICES` is empty (the default): the option costs
-nothing until it is enabled. Counting starts with the first request, job or
-command that boots with the option enabled; `collecting_since` is the date of
-the first occurrence counted after that (`null` until then). Errors from
-before the activation are never counted.
+nothing until it is enabled. Once enabled, each process writes one cache key
+(an atomic "add if missing") after its response, so as to record the start
+of the collection.
 
-`collecting_since` means "every error since this date has been counted".
+`collecting_since` means "every error since this date has been counted": it
+is the boot of the first request, job or command with the option enabled,
+even if no error happened since. It is always set when the counters are
+shared. Errors from before the activation are never counted.
+
 The counters are kept per list of allowed services: adding, removing or
 changing a service starts from empty counters and a new `collecting_since`
 (the order and the spelling of the origins do not matter). A process still
@@ -167,7 +170,8 @@ the pause.
 Limits:
 
 - Counters live in the cache (`SITE_PORTRAIT_ERROR_CACHE_STORE`, default
-  store). Clearing the cache resets them, and `collecting_since` with them.
+  store). Clearing the cache resets them, and `collecting_since` restarts at
+  the next request.
 - The option is read when a process boots: after changing
   `SITE_PORTRAIT_ERROR_SERVICES`, clear or rebuild the configuration cache
   and restart the queue workers (`queue:restart`).

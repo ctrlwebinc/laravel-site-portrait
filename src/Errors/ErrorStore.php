@@ -33,7 +33,24 @@ class ErrorStore
 
     public const KIND_DEPRECATIONS = 'd';
 
+    /** When this process booted with the option enabled (set by the service provider). */
+    public ?int $bootedAt = null;
+
     public function __construct(protected CacheFactory $cache) {}
+
+    /**
+     * Records the start of the collection for the current list of services,
+     * if not already recorded: the boot of the first process with that list.
+     */
+    public function start(?int $timestamp = null): void
+    {
+        if (ErrorsExtension::allowedOrigins() === []) {
+            return;
+        }
+
+        $cache = $this->repository();
+        $cache->add($this->prefix($cache).'since', $timestamp ?? $this->bootedAt ?? Carbon::now('UTC')->getTimestamp(), null);
+    }
 
     public function repository(): Repository
     {
@@ -57,7 +74,7 @@ class ErrorStore
         $cache = $this->repository();
         $prefix = $this->prefix($cache);
 
-        // First counted occurrence: the start of the collection.
+        // Normally recorded at boot already; else the first counted occurrence.
         $first = min(array_column($groups, 'first') ?: [Carbon::now('UTC')->getTimestamp()]);
         $cache->add($prefix.'since', $first, null);
 
@@ -91,8 +108,8 @@ class ErrorStore
     }
 
     /**
-     * Date of the first occurrence counted with the current list of services
-     * (since the last reset or cache clear), as a timestamp; null before.
+     * Start of the collection for the current list of services (since the
+     * last reset or cache clear), as a timestamp; null if not recorded yet.
      */
     public function since(): ?int
     {
@@ -103,7 +120,7 @@ class ErrorStore
     }
 
     /**
-     * Starts again from empty counters and a new collecting_since, for the
+     * Starts again from empty counters, collecting since now, for the
      * current list of services (site-portrait:errors --reset).
      */
     public function reset(): void
@@ -112,6 +129,7 @@ class ErrorStore
         if (! $cache->add(self::PREFIX.'generation', 1, null)) {
             $cache->increment(self::PREFIX.'generation');
         }
+        $this->start(Carbon::now('UTC')->getTimestamp());
     }
 
     /**

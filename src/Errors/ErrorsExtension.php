@@ -46,6 +46,7 @@ class ErrorsExtension
         }
 
         $this->tracker->flush();
+        $this->store->start();
         $since = $this->store->since();
         $today = Carbon::now('UTC');
 

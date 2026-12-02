@@ -23,6 +23,7 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\ServiceProvider;
 
 class SitePortraitServiceProvider extends ServiceProvider
@@ -107,11 +108,21 @@ class SitePortraitServiceProvider extends ServiceProvider
                 $this->app->make(ErrorTracker::class)->logged($event->level, $event->message, $event->context);
             });
 
+            // collecting_since: when the first process booted with this list of
+            // services (written once per process, after the response).
+            $store = $this->app->make(ErrorStore::class);
+            $store->bootedAt = Carbon::now('UTC')->getTimestamp();
+            $started = false;
+
             // Flush at the end of each request, command, job, and at shutdown.
-            $flush = function () {
+            $flush = function () use ($store, &$started) {
                 try {
                     if ($this->app->resolved(ErrorTracker::class)) {
                         $this->app->make(ErrorTracker::class)->flush();
+                    }
+                    if (! $started) {
+                        $started = true;
+                        $store->start();
                     }
                 } catch (\Throwable) {
                     // Never throw, not even at shutdown.
