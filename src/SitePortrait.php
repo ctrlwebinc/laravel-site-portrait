@@ -17,7 +17,7 @@ use Illuminate\Http\Request;
  */
 class SitePortrait
 {
-    public const PACKAGE = 'ctrlweb/laravel-site-portrait';
+    public const PACKAGE = 'ctrlwebinc/laravel-site-portrait';
 
     public const PROTOCOL_VERSION = '1';
 

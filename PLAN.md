@@ -60,7 +60,7 @@ de `ctrlweb-self-serve` (§3).
 
 | | Proposition |
 |---|---|
-| Package | `ctrlweb/laravel-site-portrait` |
+| Package | `ctrlwebinc/laravel-site-portrait` |
 | Namespace | `Ctrlweb\SitePortrait` |
 | Config | `config/site-portrait.php` (publiable, tag `site-portrait-config`) |
 | Migrations | publiables (tag `site-portrait-migrations`) et chargées automatiquement si non publiées |
@@ -109,7 +109,7 @@ config/site-portrait.php
 ```
 
 `Protocol/` reste sans dépendance Laravel : il pourra être extrait plus tard en
-`ctrlweb/site-portrait-protocol` si un service PHP (côté consommateur) en a besoin.
+`ctrlwebinc/site-portrait-protocol` si un service PHP (côté consommateur) en a besoin.
 
 ### 2.3 Routes
 

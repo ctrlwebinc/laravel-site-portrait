@@ -103,7 +103,7 @@ final class PortraitTest extends TestCase
         $all = $this->portrait(['packages'])['data']['packages'];
         $names = array_column($all['items'], 'name');
         $this->assertContains('laravel/framework', $names);
-        $this->assertNotContains('ctrlweb/laravel-site-portrait', $names);
+        $this->assertNotContains('ctrlwebinc/laravel-site-portrait', $names);
 
         config(['site-portrait.hidden_packages' => ['laravel/*']]);
         $hidden = $this->portrait(['packages'])['data']['packages'];

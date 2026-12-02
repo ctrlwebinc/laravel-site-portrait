@@ -1,6 +1,6 @@
 # Site Portrait for Laravel
 
-`ctrlweb/laravel-site-portrait` implements the open **Site Portrait** protocol
+`ctrlwebinc/laravel-site-portrait` implements the open **Site Portrait** protocol
 for Laravel applications. It lets a service chosen by the site owner (for
 example a hosting provider) securely read a **read-only, privacy-minimised
 technical portrait** of the application: Laravel and PHP versions, drivers,
@@ -26,7 +26,7 @@ and speaks the same protocol: a service that supports one supports the other.
 
 Laravel 11 is end of life and every 11.x release has open security advisories,
 which recent Composer versions refuse to resolve by default. In an existing
-Laravel 11 application, `composer require ctrlweb/laravel-site-portrait` works
+Laravel 11 application, `composer require ctrlwebinc/laravel-site-portrait` works
 as is: only the new package is resolved, and the locked framework is kept. A
 full `composer update` of such an application fails with or without this
 package, unless the advisories are explicitly accepted (`policy.advisories`
@@ -35,7 +35,7 @@ in `composer.json`). Upgrading to Laravel 12 or 13 is the real fix.
 ## Installation
 
 ```sh
-composer require ctrlweb/laravel-site-portrait
+composer require ctrlwebinc/laravel-site-portrait
 php artisan site-portrait:install
 ```
 

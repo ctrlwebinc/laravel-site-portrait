@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-02
+
+### Changed
+
+- The Composer package is now `ctrlwebinc/laravel-site-portrait` (it was
+  `ctrlweb/laravel-site-portrait`, never published under that name). The PHP
+  namespace `Ctrlweb\SitePortrait` is unchanged.
+
 ## [1.0.0] - 2026-12-02
 
 First stable release.
@@ -34,5 +42,6 @@ First stable release.
   `site-portrait:errors --reset` does it after a pause;
   `site-portrait:errors` shows the state.
 
-[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.0...HEAD
+[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.1...HEAD
+[1.0.1]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/ctrlwebinc/laravel-site-portrait/releases/tag/1.0.0
