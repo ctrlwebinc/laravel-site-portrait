@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
+First stable release.
+
 ### Added
 
 - Site Portrait protocol version 1 for Laravel 11–13: pairing (authorization
@@ -25,3 +29,6 @@ All notable changes to this package are documented here. The format follows
   search markers only. Counted and shared only when
   `SITE_PORTRAIT_ERROR_SERVICES` lists the service (empty by default: no
   cost); `site-portrait:errors` shows the state.
+
+[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/ctrlwebinc/laravel-site-portrait/releases/tag/1.0.0
