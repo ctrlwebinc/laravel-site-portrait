@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ctrlweb\SitePortrait\Collectors;
 
+use Ctrlweb\SitePortrait\Models\Pairing;
+
 /**
  * Collection context of one scope: warnings and shared time budget.
  */
@@ -14,7 +16,10 @@ final class CollectContext
     /** @var list<array{scope: string, field: string|null, code: string, message: string}> */
     private array $warnings = [];
 
-    public function __construct(public string $scope = '') {}
+    /**
+     * @param  Pairing|null  $pairing  Pairing the portrait is built for (null: local preview).
+     */
+    public function __construct(public string $scope = '', public ?Pairing $pairing = null) {}
 
     public function forScope(string $scope): self
     {

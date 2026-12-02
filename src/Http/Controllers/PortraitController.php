@@ -48,6 +48,6 @@ class PortraitController
 
         $request->attributes->set(HandleSitePortraitRequest::SCOPES_ATTRIBUTE, $returned);
 
-        return new JsonResponse($builder->build($returned, $denied, (string) $pairing?->pairing_id));
+        return new JsonResponse($builder->build($returned, $denied, (string) $pairing?->pairing_id, $pairing));
     }
 }

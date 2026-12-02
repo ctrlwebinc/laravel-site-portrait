@@ -6,6 +6,7 @@ namespace Ctrlweb\SitePortrait\Portrait;
 
 use Ctrlweb\SitePortrait\Collectors\CollectContext;
 use Ctrlweb\SitePortrait\Collectors\Collector;
+use Ctrlweb\SitePortrait\Models\Pairing;
 use Ctrlweb\SitePortrait\SitePortrait;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Carbon;
@@ -23,12 +24,13 @@ class PortraitBuilder
     /**
      * @param  list<string>  $scopes  Scopes to return.
      * @param  list<string>  $denied  Requested but not granted.
+     * @param  Pairing|null  $pairing  Pairing the portrait is built for, given to collectors and extensions.
      * @return array<string, mixed>
      */
-    public function build(array $scopes, array $denied = [], string $pairingId = 'local'): array
+    public function build(array $scopes, array $denied = [], string $pairingId = 'local', ?Pairing $pairing = null): array
     {
         $start = hrtime(true);
-        $context = new CollectContext;
+        $context = new CollectContext('', $pairing);
         $data = [];
 
         foreach ($scopes as $scope) {

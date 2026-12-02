@@ -111,6 +111,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application errors (data.laravel.extensions.ctrlweb-errors)
+    |--------------------------------------------------------------------------
+    |
+    | Errors logged at warning level and above, and deprecations, are counted
+    | per UTC day in the cache (counters only: never a message, a trace, an
+    | absolute path or request data). They are added to the portrait only for
+    | the services listed here, by origin (e.g. https://continuum.example):
+    | comma-separated in SITE_PORTRAIT_ERROR_SERVICES. Other services get
+    | {"version": 1, "enabled": false}. While the list is empty, nothing is
+    | counted and nothing is hooked into the logger.
+    |
+    */
+
+    'errors' => [
+        'services' => array_values(array_filter(array_map('trim', explode(',', (string) env('SITE_PORTRAIT_ERROR_SERVICES', ''))))),
+
+        // Cache store of the counters (null: default store). Prefer a store
+        // with atomic increments (redis, memcached, database).
+        'cache_store' => env('SITE_PORTRAIT_ERROR_CACHE_STORE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Package storage
     |--------------------------------------------------------------------------
     |

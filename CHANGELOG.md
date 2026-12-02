@@ -16,5 +16,12 @@ All notable changes to this package are documented here. The format follows
   `users_counts` (portrait schema 1.1.0), including the file counts of
   `storage.files`.
 - Artisan commands: install, pair, status, scopes, show, log, rotate-key,
-  disconnect, forget, prune.
-- Extension point `SitePortrait::extend()`.
+  disconnect, forget, prune, errors.
+- Extension point `SitePortrait::extend()`; extensions receive the pairing
+  through `CollectContext::$pairing`.
+- Application error counters in `data.laravel.extensions.ctrlweb-errors`
+  (same format as the WordPress plugin): errors logged at `warning` and above
+  and deprecations, grouped per UTC day (today and yesterday), counters and
+  search markers only. Counted and shared only when
+  `SITE_PORTRAIT_ERROR_SERVICES` lists the service (empty by default: no
+  cost); `site-portrait:errors` shows the state.

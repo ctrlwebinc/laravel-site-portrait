@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ctrlweb\SitePortrait\Errors;
+
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Support\Carbon;
+
+/**
+ * Daily error counters in the application cache, shared by every process
+ * (web requests, queue workers, scheduler). One set of keys per UTC day,
+ * kept about three days.
+ */
+class ErrorStore
+{
+    public const PREFIX = 'site-portrait:errors:';
+
+    public const TTL = 259200;
+
+    public const MAX_GROUPS = 200;
+
+    public const LEVELS = ['warning', 'error', 'critical', 'alert', 'emergency'];
+
+    public const KIND_ERRORS = 'e';
+
+    public const KIND_DEPRECATIONS = 'd';
+
+    public function __construct(protected CacheFactory $cache) {}
+
+    public function repository(): Repository
+    {
+        $store = config('site-portrait.errors.cache_store');
+
+        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
+    }
+
+    /**
+     * Adds buffered occurrences to the shared counters.
+     *
+     * @param  array<string, array{date: string, kind: string, group: array<string, mixed>, count: int, first: int, last: int}>  $groups
+     * @param  array<string, int>  $totals  "date|kind|level" => count
+     */
+    public function write(array $groups, array $totals): void
+    {
+        $cache = $this->repository();
+
+        // First counted occurrence: the start of the collection.
+        $first = min(array_column($groups, 'first') ?: [Carbon::now('UTC')->getTimestamp()]);
+        $cache->add(self::PREFIX.'since', $first, null);
+
+        foreach ($totals as $key => $count) {
+            $this->add($cache, self::PREFIX.$key, $count);
+        }
+
+        foreach ($groups as $entry) {
+            $day = self::PREFIX.$entry['date'].'|'.$entry['kind'];
+            $id = (string) $entry['group']['id'];
+            $base = $day.'|g|'.$id;
+
+            if ($cache->add($base, $entry['group'], self::TTL)) {
+                // New group of the day: claim a slot, within the limit.
+                $slot = $this->add($cache, $day.'|n', 1);
+                if ($slot > self::MAX_GROUPS) {
+                    $cache->put($base.'|x', 1, self::TTL);
+
+                    continue;
+                }
+                $cache->put($day.'|s|'.$slot, $id, self::TTL);
+                $cache->put($base.'|f', $entry['first'], self::TTL);
+            } elseif ($cache->get($base.'|x') !== null) {
+                // Known group beyond the limit: totals only.
+                continue;
+            }
+
+            $this->add($cache, $base.'|c', $entry['count']);
+            $cache->put($base.'|l', $entry['last'], self::TTL);
+        }
+    }
+
+    /**
+     * Date of the first occurrence counted since the option was enabled (and
+     * since the cache was last cleared), as a timestamp; null before.
+     */
+    public function since(): ?int
+    {
+        $since = $this->repository()->get(self::PREFIX.'since');
+
+        return is_numeric($since) ? (int) $since : null;
+    }
+
+    /**
+     * Counters of one day.
+     *
+     * @return array{totals: array<string, int>, groups: list<array<string, mixed>>, groups_count: int, deprecations: array{total: int, groups: list<array<string, mixed>>, groups_count: int}}
+     */
+    public function day(string $date): array
+    {
+        $cache = $this->repository();
+
+        $keys = [];
+        foreach (self::LEVELS as $level) {
+            $keys[] = self::PREFIX.$date.'|'.self::KIND_ERRORS.'|'.$level;
+        }
+        $keys[] = self::PREFIX.$date.'|'.self::KIND_DEPRECATIONS.'|deprecated';
+        $values = $cache->many($keys);
+
+        $totals = [];
+        foreach (self::LEVELS as $level) {
+            $totals[$level] = (int) ($values[self::PREFIX.$date.'|'.self::KIND_ERRORS.'|'.$level] ?? 0);
+        }
+        [$groups, $count] = $this->groups($cache, $date, self::KIND_ERRORS);
+        [$deprecations, $deprecationsCount] = $this->groups($cache, $date, self::KIND_DEPRECATIONS);
+
+        return [
+            'totals' => $totals,
+            'groups' => $groups,
+            'groups_count' => $count,
+            'deprecations' => [
+                'total' => (int) ($values[self::PREFIX.$date.'|'.self::KIND_DEPRECATIONS.'|deprecated'] ?? 0),
+                'groups' => $deprecations,
+                'groups_count' => $deprecationsCount,
+            ],
+        ];
+    }
+
+    /**
+     * Groups of one day and kind, most frequent first.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: int} groups, number of distinct groups seen
+     */
+    protected function groups(Repository $cache, string $date, string $kind): array
+    {
+        $day = self::PREFIX.$date.'|'.$kind;
+        $count = (int) $cache->get($day.'|n', 0);
+        $slots = min($count, self::MAX_GROUPS);
+        if ($slots === 0) {
+            return [[], $count];
+        }
+
+        $slotKeys = [];
+        for ($i = 1; $i <= $slots; $i++) {
+            $slotKeys[] = $day.'|s|'.$i;
+        }
+        $ids = array_values(array_unique(array_filter($cache->many($slotKeys), 'is_string')));
+
+        $keys = [];
+        foreach ($ids as $id) {
+            foreach (['', '|c', '|f', '|l'] as $suffix) {
+                $keys[] = $day.'|g|'.$id.$suffix;
+            }
+        }
+        $values = $cache->many($keys);
+
+        $groups = [];
+        foreach ($ids as $id) {
+            $base = $day.'|g|'.$id;
+            $group = $values[$base] ?? null;
+            if (! is_array($group)) {
+                continue;
+            }
+            $groups[] = $group + [
+                'count' => (int) ($values[$base.'|c'] ?? 0),
+                'first_at' => self::iso($values[$base.'|f'] ?? null),
+                'last_at' => self::iso($values[$base.'|l'] ?? null),
+            ];
+        }
+
+        usort($groups, fn (array $a, array $b) => [$b['count'], $a['id']] <=> [$a['count'], $b['id']]);
+
+        return [$groups, $count];
+    }
+
+    /** add() then increment(), so that a new key always gets an expiry. */
+    protected function add(Repository $cache, string $key, int $value): int
+    {
+        if ($cache->add($key, $value, self::TTL)) {
+            return $value;
+        }
+
+        $result = $cache->increment($key, $value);
+
+        return is_int($result) ? $result : $value;
+    }
+
+    protected static function iso(mixed $timestamp): ?string
+    {
+        return is_numeric($timestamp) ? Carbon::createFromTimestampUTC((int) $timestamp)->format('Y-m-d\TH:i:s\Z') : null;
+    }
+}

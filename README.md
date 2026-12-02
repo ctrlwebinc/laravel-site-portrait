@@ -90,6 +90,7 @@ Non-interactive pairing (deployment scripts): `--scopes=server,database --yes`.
 | `site-portrait:disconnect` | Revoke locally, then notify the service. |
 | `site-portrait:forget` | Delete the pairing locally without notifying anyone. |
 | `site-portrait:prune` | Delete expired nonces, old log entries and stale authorizations. |
+| `site-portrait:errors` | Error counters of today and yesterday, and the services they are shared with. |
 
 When uninstalling the package, run
 `php artisan site-portrait:disconnect --reason=plugin_uninstalled` first.
@@ -107,6 +108,65 @@ When uninstalling the package, run
 
 The WordPress-only scopes (`core`, `plugins`, `themes`, `content`) are not
 offered; scopes a service supports for other platforms are ignored.
+
+### Application errors
+
+The package counts the errors of the application and can add them to the
+`laravel` scope, under `extensions.ctrlweb-errors` (same format as the
+WordPress plugin). Only for the services you allow, by origin:
+
+```dotenv
+SITE_PORTRAIT_ERROR_SERVICES=https://continuum.example
+```
+
+Several origins are separated by commas. Scheme and host are compared in lower
+case, without the default port nor a trailing slash. Any other service gets
+`{"version": 1, "enabled": false}`. `php artisan site-portrait:errors` shows
+whether the connected service receives them, and the counters of the day.
+
+**What is counted.** Every message logged at `warning` level or above, on any
+channel (unhandled exceptions, `report($e)`, `Log::error()`…), through the
+`MessageLogged` event; and PHP and Laravel deprecations, through a handler
+added to the `deprecations` log channel (they are never counted as warnings).
+Counters are kept per UTC day: the portrait has today and yesterday, with the
+totals per level, the 20 most frequent groups (10 for deprecations) and the
+number of groups left out.
+
+**What is sent, per group:** level, exception class, exception code (SQLSTATE
+for a query exception), file **relative to the project root** and line,
+Composer package and version when every frame is in `vendor/`, number of
+occurrences, first and last occurrence, and a `message_hash`: a keyed hash
+(HMAC derived from `APP_KEY`) of the message with numbers, quoted strings,
+UUIDs, hexadecimal values and e-mail addresses replaced by tokens.
+
+**What is never sent:** the message itself, a stack trace, an absolute path,
+the log context, or anything about the request (URL, route, user, IP, SQL,
+bindings, headers).
+
+Nothing is counted, and nothing is hooked into the logger, while
+`SITE_PORTRAIT_ERROR_SERVICES` is empty (the default): the option costs
+nothing until it is enabled. Counting starts with the first request, job or
+command that boots with the option enabled; `collecting_since` is the date of
+the first occurrence counted after that (`null` until then). Errors from
+before the activation are never counted.
+
+Limits:
+
+- Counters live in the cache (`SITE_PORTRAIT_ERROR_CACHE_STORE`, default
+  store). Clearing the cache resets them, and `collecting_since` with them.
+  After disabling then enabling the option again, `collecting_since` keeps
+  its first date unless the cache was cleared in between.
+- The `file` cache store has no atomic increment: concurrent processes can
+  lose a few occurrences. Redis, Memcached and the database store are exact.
+- Rotating `APP_KEY` changes every `message_hash` and group id: the groups
+  look new to the service.
+- At most 200 groups per day; beyond, new errors still count in the totals.
+- Exceptions Laravel does not report (`dontReport`: validation, 404,
+  authorization…) are not counted, nor errors that happen before the
+  application has booted or outside PHP.
+- Each process keeps its counters in memory and writes them at the end of the
+  request, job or command, at shutdown, and when 100 groups or 10 seconds have
+  accumulated.
 
 ### Extending the portrait
 

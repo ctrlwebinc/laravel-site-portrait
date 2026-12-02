@@ -139,7 +139,9 @@ final class PortraitTest extends TestCase
     {
         SitePortrait::extend('laravel', 'acme-billing', fn () => ['invoices' => 42]);
         $data = $this->portrait(['laravel'])['data']['laravel'];
-        $this->assertSame(['acme-billing' => ['invoices' => 42]], $data['extensions']);
+        $this->assertSame(['invoices' => 42], $data['extensions']['acme-billing']);
+        // Built-in extension, disabled when the service is not allowed.
+        $this->assertSame(['version' => 1, 'enabled' => false], $data['extensions']['ctrlweb-errors']);
     }
 
     /**

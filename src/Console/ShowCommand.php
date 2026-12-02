@@ -32,7 +32,7 @@ class ShowCommand extends Command
             return self::FAILURE;
         }
 
-        $portrait = $builder->build($scopes, [], $pairing !== null ? (string) $pairing->pairing_id : 'local');
+        $portrait = $builder->build($scopes, [], $pairing !== null ? (string) $pairing->pairing_id : 'local', $pairing);
         $this->line((string) json_encode($portrait, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
 
         return self::SUCCESS;
