@@ -33,6 +33,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $connected_at
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $keys_refreshed_at
+ * @property Carbon|null $errors_enabled_at when the error counters were shared with this service (administration page)
+ * @property bool $errors_requested pending pairing: share the error counters once connected
+ * @property string|null $return_url pending pairing: page to come back to after the authorization
  */
 class Pairing extends Model
 {
@@ -65,6 +68,8 @@ class Pairing extends Model
             'connected_at' => 'datetime',
             'confirmed_at' => 'datetime',
             'keys_refreshed_at' => 'datetime',
+            'errors_enabled_at' => 'datetime',
+            'errors_requested' => 'boolean',
         ];
     }
 

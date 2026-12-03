@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ctrlweb\SitePortrait;
 
+use Ctrlweb\SitePortrait\Admin\AdminAccess;
 use Ctrlweb\SitePortrait\Collectors\CollectContext;
 use Ctrlweb\SitePortrait\Errors\DeprecationTap;
 use Ctrlweb\SitePortrait\Errors\ErrorLocator;
@@ -16,6 +17,7 @@ use Ctrlweb\SitePortrait\Pairing\ServiceClient;
 use Ctrlweb\SitePortrait\Portrait\PortraitBuilder;
 use Ctrlweb\SitePortrait\Protocol\ProtocolError;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -41,6 +43,8 @@ class SitePortraitServiceProvider extends ServiceProvider
         $this->app->singleton(ErrorStore::class);
         $this->app->singleton(ErrorTracker::class);
         $this->app->singleton(ErrorLocator::class, fn ($app) => new ErrorLocator($app->basePath()));
+
+        $this->app->singleton(AdminAccess::class);
     }
 
     public function boot(): void
@@ -50,6 +54,15 @@ class SitePortraitServiceProvider extends ServiceProvider
         }
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'site-portrait');
+        $this->loadTranslationsFrom(__DIR__.'/../lang', 'site-portrait');
+
+        // Daily pruning without a line in the application's scheduler.
+        if (filter_var(config('site-portrait.schedule_prune', true), FILTER_VALIDATE_BOOL)) {
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+                $schedule->command('site-portrait:prune')->daily();
+            });
+        }
 
         $this->bootErrorTracking();
 

@@ -41,7 +41,9 @@ php artisan site-portrait:install
 
 `site-portrait:install` publishes `config/site-portrait.php` and runs the
 migrations (three tables: `site_portrait_pairings`, `site_portrait_nonces`,
-`site_portrait_access_log`).
+`site_portrait_access_log`). Without shell access to the server, skip it:
+the migrations run with the others at deployment (`php artisan migrate`), and
+the configuration works without being published.
 
 Check before pairing:
 
@@ -52,9 +54,54 @@ Check before pairing:
 - The endpoints are reachable **without redirection** (no trailing-slash,
   `www` or HTTP→HTTPS redirects) and must not move after pairing: a service
   treats a 404 as "pairing gone".
-- `php artisan site-portrait:prune` is scheduled (e.g. daily).
+- The endpoints are reachable **without a password**: a staging site behind
+  HTTP basic authentication (htpasswd) must let `/site-portrait/v1/*` through,
+  or the service can never confirm the pairing.
 
-## Pairing
+`site-portrait:prune` is scheduled daily by the package (set
+`SITE_PORTRAIT_SCHEDULE_PRUNE=false` to schedule it yourself); the
+application's scheduler must run (`schedule:run` every minute).
+
+## Administration page
+
+The package adds a page to the application, `/site-portrait`, to do in the
+browser what the commands below do: find the service, choose the shared data
+and the error counters, connect, check the confirmation, change the shared
+data, disconnect. It is meant for developers who cannot run Artisan commands
+on the server. The page follows the locale of the application (English and
+French included).
+
+Link it from your back office:
+
+```php
+// Filament 3, 4 or 5: in the panel provider
+->plugin(\Ctrlweb\SitePortrait\Filament\SitePortraitPlugin::make())
+
+// Laravel Nova 4 or 5: in tools() of the NovaServiceProvider
+new \Ctrlweb\SitePortrait\Nova\SitePortraitTool,
+```
+
+**Who may open it.** With the Filament plugin, every user who may access the
+panel (the panel's own rule: `FilamentUser::canAccessPanel()`); restrict it
+with `SitePortraitPlugin::make()->authorize(fn ($user) => $user->is_admin)`.
+With Nova installed, every Nova user (the `viewNova` gate). If the application
+defines the `manageSitePortrait` ability, it alone decides, for every back
+office (`Gate::define('manageSitePortrait', fn ($user) => …)`); this is also
+how to open the page in an application without Filament or Nova. Otherwise,
+nobody may open it.
+
+Opening the page is not enough to connect: the connection must then be
+approved on the service, with an account of the service.
+
+Options (`config/site-portrait.php`, `admin`): `SITE_PORTRAIT_ADMIN=false`
+removes the page, `SITE_PORTRAIT_ADMIN_PATH` moves it, `SITE_PORTRAIT_SERVICE_URL`
+pre-fills the address of the service, `admin.middleware` (default `['web']`)
+and `admin.guard` (the guard of the `manageSitePortrait` check).
+
+The Filament plugin also accepts `navigationGroup()`, `navigationSort()` and
+`navigationIcon()`.
+
+## Pairing from the command line
 
 ```sh
 php artisan site-portrait:pair https://service.example
@@ -113,16 +160,27 @@ offered; scopes a service supports for other platforms are ignored.
 
 The package counts the errors of the application and can add them to the
 `laravel` scope, under `extensions.ctrlweb-errors` (same format as the
-WordPress plugin). Only for the services you allow, by origin:
+WordPress plugin). Only for the services you allow:
 
-```dotenv
-SITE_PORTRAIT_ERROR_SERVICES=https://continuum.example
-```
+- on the administration page, with the box "Also send the error counts to …"
+  (when connecting, or later). The authorization belongs to the connection, as
+  in the WordPress plugin: it ends with the disconnection. Ticking it starts
+  from empty counters and restarts the queue workers after their current job
+  (`queue:restart`), so that they count too. Nothing else to do: no
+  environment variable, no configuration cache to rebuild;
+- or in the environment, by origin, for instance for a service that is always
+  allowed:
 
-Several origins are separated by commas. Scheme and host are compared in lower
-case, without the default port nor a trailing slash. Any other service gets
-`{"version": 1, "enabled": false}`. `php artisan site-portrait:errors` shows
-whether the connected service receives them, and the counters of the day.
+  ```dotenv
+  SITE_PORTRAIT_ERROR_SERVICES=https://continuum.example
+  ```
+
+  Several origins are separated by commas. Scheme and host are compared in
+  lower case, without the default port nor a trailing slash.
+
+Any other service gets `{"version": 1, "enabled": false}`.
+`php artisan site-portrait:errors` shows whether the connected service
+receives them, and the counters of the day.
 
 **What is counted.** Every message logged at `warning` level or above, on any
 channel (unhandled exceptions, `report($e)`, `Log::error()`…), through the
@@ -143,11 +201,11 @@ UUIDs, hexadecimal values and e-mail addresses replaced by tokens.
 the log context, or anything about the request (URL, route, user, IP, SQL,
 bindings, headers).
 
-Nothing is counted, and nothing is hooked into the logger, while
-`SITE_PORTRAIT_ERROR_SERVICES` is empty (the default): the option costs
-nothing until it is enabled. Once enabled, each process writes one cache key
-(an atomic "add if missing") after its response, so as to record the start
-of the collection.
+Nothing is counted, and nothing is hooked into the logger, while no service is
+allowed (the default): the option costs one cache read per request until it
+is enabled (the authorization of the administration page, cached). Once
+enabled, each process writes one cache key (an atomic "add if missing") after
+its response, so as to record the start of the collection.
 
 `collecting_since` means "every error since this date has been counted": it
 is the boot of the first request, job or command with the option enabled,
@@ -174,7 +232,8 @@ Limits:
   the next request.
 - The option is read when a process boots: after changing
   `SITE_PORTRAIT_ERROR_SERVICES`, clear or rebuild the configuration cache
-  and restart the queue workers (`queue:restart`).
+  and restart the queue workers (`queue:restart`). The box of the
+  administration page does both by itself.
 - The `file` cache store has no atomic increment: concurrent processes can
   lose a few occurrences. Redis, Memcached and the database store are exact.
 - Rotating `APP_KEY` changes every `message_hash` and group id: the groups
@@ -218,6 +277,9 @@ Collectors can also be replaced through the `scopes` map of the configuration.
   and refuse private or reserved addresses (the resolved address is pinned).
 - A proxy that rewrites the path or the host, or that alters the response body,
   breaks signature verification by design.
+- The administration page uses the session and CSRF protection of the `web`
+  middleware group, checks the access on every action, and only sends the
+  browser back to an address of the application after the authorization.
 
 Development mode (`SITE_PORTRAIT_DEV_MODE=true`) accepts plain HTTP and local
 hosts, only when `APP_ENV` is `local` or `development` and the hosts are

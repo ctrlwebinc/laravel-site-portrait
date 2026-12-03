@@ -69,11 +69,28 @@ class ErrorsExtension
     }
 
     /**
-     * Normalised origins of site-portrait.errors.services.
+     * Normalised origins of the services that receive the counters: those of
+     * site-portrait.errors.services, and the service allowed from the
+     * administration page.
      *
      * @return list<string>
      */
     public static function allowedOrigins(): array
+    {
+        $origins = self::configuredOrigins();
+        foreach (ErrorsAuthorization::origins() as $origin) {
+            $origins[] = $origin;
+        }
+
+        return array_values(array_unique($origins));
+    }
+
+    /**
+     * Normalised origins of site-portrait.errors.services (environment).
+     *
+     * @return list<string>
+     */
+    public static function configuredOrigins(): array
     {
         $services = config('site-portrait.errors.services', []);
         if (is_string($services)) {

@@ -84,8 +84,9 @@ final class PortraitTest extends TestCase
         $this->assertSame($this->app->version(), $data['version']);
         $this->assertNull($data['environment_type']); // APP_ENV=testing
         $this->assertSame('array', $data['drivers']['cache']);
-        $this->assertSame(['0 * * * *' => 1, '0 3 * * *' => 1, 'sub_minute' => 1], $data['schedule']['by_frequency']);
-        $this->assertSame(3, $data['schedule']['tasks_count']);
+        // "0 0 * * *": site-portrait:prune, scheduled by the package.
+        $this->assertSame(['0 * * * *' => 1, '0 0 * * *' => 1, '0 3 * * *' => 1, 'sub_minute' => 1], $data['schedule']['by_frequency']);
+        $this->assertSame(4, $data['schedule']['tasks_count']);
         $this->assertGreaterThan(0, $data['routes_count']);
         $this->assertGreaterThan(0, $data['commands_count']);
     }

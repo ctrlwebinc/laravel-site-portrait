@@ -6,6 +6,37 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Administration page `/site-portrait`: find the service, choose the shared
+  data and the error counters, connect (the browser comes back to the page
+  after the approval), see whether the service confirmed the connection,
+  change the shared data, disconnect. English and French. For developers who
+  cannot run Artisan commands on the server.
+- Filament plugin (`Ctrlweb\SitePortrait\Filament\SitePortraitPlugin`) and Nova
+  tool (`Ctrlweb\SitePortrait\Nova\SitePortraitTool`) that add the page to the
+  navigation. Users of the panel (or of Nova) may open it; the
+  `manageSitePortrait` ability, when defined, decides alone.
+- Error counters shared from the administration page, as in the WordPress
+  plugin: the authorization belongs to the connection and ends with it;
+  ticking it starts from empty counters and restarts the queue workers.
+  `SITE_PORTRAIT_ERROR_SERVICES` keeps working.
+- `site-portrait:prune` is scheduled daily by the package
+  (`SITE_PORTRAIT_SCHEDULE_PRUNE=false` to opt out).
+
+### Changed
+
+- A connection started from the administration page ends with a redirection
+  to the page instead of the plain confirmation page; connections started
+  from `site-portrait:pair` are unchanged.
+- `site-portrait:errors` also shows the authorization of the administration
+  page.
+
+### Upgrading
+
+- Run the migrations: a new migration adds three columns to
+  `site_portrait_pairings`. `site-portrait:pair` keeps working before it runs.
+
 ## [1.0.1] - 2026-12-02
 
 ### Changed

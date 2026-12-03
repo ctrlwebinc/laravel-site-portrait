@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Ctrlweb\SitePortrait\Pairing;
 
+use Ctrlweb\SitePortrait\Errors\ErrorsAuthorization;
 use Ctrlweb\SitePortrait\Events\PairingCompleted;
 use Ctrlweb\SitePortrait\Events\PairingConfirmed;
 use Ctrlweb\SitePortrait\Events\PairingRevoked;
 use Ctrlweb\SitePortrait\Models\Nonce;
 use Ctrlweb\SitePortrait\Models\Pairing;
 use Ctrlweb\SitePortrait\Protocol\Crypto;
+use Ctrlweb\SitePortrait\Protocol\HttpSignature;
 use Ctrlweb\SitePortrait\SitePortrait;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -54,10 +56,15 @@ class PairingManager
      *
      * @param  array<string, mixed>  $discovery  Output of ServiceClient::discover().
      * @param  list<string>  $scopes  Scopes granted by the administrator.
+     * @param  string|null  $returnUrl  Page of this application to come back to after the authorization.
+     * @param  bool  $shareErrors  Share the error counters with the service once connected.
      * @return array{authorization_url: string, pairing: Pairing}
      */
-    public function begin(array $discovery, array $scopes): array
+    public function begin(array $discovery, array $scopes, ?string $returnUrl = null, bool $shareErrors = false): array
     {
+        if ($returnUrl !== null && ! $this->isLocalUrl($returnUrl)) {
+            throw new \InvalidArgumentException('The return URL must belong to this application.');
+        }
         $scopes = array_values(array_intersect($this->sitePortrait->sanitizeScopes($scopes), $discovery['scopes_supported']));
         if ($scopes === []) {
             throw new PairingException('no_scope', 'Select at least one category of data to share.');
@@ -73,7 +80,14 @@ class PairingManager
         $token = Crypto::randomToken(32);
         $redirect = $this->sitePortrait->callbackUrl($token);
 
-        $pairing = DB::connection((new Pairing)->getConnectionName())->transaction(function () use ($discovery, $scopes, $keys, $kid, $verifier, $state, $token, $redirect) {
+        // Columns of the administration page (1.1.0) only when used: the
+        // command keeps working before the new migration has run.
+        $options = array_filter([
+            'return_url' => $returnUrl,
+            'errors_requested' => $shareErrors ?: null,
+        ], fn ($value) => $value !== null);
+
+        $pairing = DB::connection((new Pairing)->getConnectionName())->transaction(function () use ($discovery, $scopes, $keys, $kid, $verifier, $state, $token, $redirect, $options) {
             // A single authorization can be in progress.
             Pairing::query()->where('status', Pairing::PENDING)->delete();
 
@@ -89,6 +103,7 @@ class PairingManager
                 'code_verifier' => $verifier,
                 'redirect_uri' => $redirect,
                 'expires_at' => Carbon::now()->addSeconds(self::PENDING_TTL),
+                ...$options,
             ]);
         });
 
@@ -192,12 +207,76 @@ class PairingManager
             'account_hint' => is_string($data['account_hint'] ?? null) ? ServiceClient::text($data['account_hint'], 100) : null,
             'connected_at' => Carbon::now(),
             'keys_refreshed_at' => Carbon::now(),
+            ...($pending->errors_requested ? ['errors_enabled_at' => Carbon::now()] : []),
         ]);
         Nonce::clear();
+        ErrorsAuthorization::changed(started: (bool) $pending->errors_requested);
 
         event(new PairingCompleted($pairing));
 
         return $pairing;
+    }
+
+    /**
+     * Page to come back to for the authorization of this callback token, if
+     * it was started from the administration page (read before complete(),
+     * which discards the pending pairing).
+     */
+    public function returnUrlFor(string $token): ?string
+    {
+        if ($token === '') {
+            return null;
+        }
+
+        try {
+            $url = Pairing::query()
+                ->where('status', Pairing::PENDING)
+                ->where('callback_token_hash', hash('sha256', $token))
+                ->value('return_url');
+        } catch (\Throwable) {
+            return null; // Column not migrated yet: started from the command.
+        }
+
+        return is_string($url) && $this->isLocalUrl($url) ? $url : null;
+    }
+
+    /** Authorization in progress that has not expired, if any. */
+    public function pending(): ?Pairing
+    {
+        $pending = Pairing::query()->where('status', Pairing::PENDING)->latest('id')->first();
+
+        return $pending !== null && $pending->expires_at?->isFuture() ? $pending : null;
+    }
+
+    /** Abandons the authorization in progress. */
+    public function cancelPending(): void
+    {
+        Pairing::query()->where('status', Pairing::PENDING)->delete();
+    }
+
+    /**
+     * Shares the error counters with the connected service, or stops (the
+     * WordPress plugin's checkbox). Starting again starts from zero.
+     */
+    public function setErrorsShared(bool $shared): Pairing
+    {
+        $pairing = $this->requireActive();
+        if ($shared === ($pairing->errors_enabled_at !== null)) {
+            return $pairing;
+        }
+
+        $pairing->forceFill(['errors_enabled_at' => $shared ? Carbon::now() : null])->save();
+        ErrorsAuthorization::changed(started: $shared);
+
+        return $pairing;
+    }
+
+    /** Whether a URL is an absolute URL of this application (same origin as the site URL). */
+    public function isLocalUrl(string $url): bool
+    {
+        $origin = HttpSignature::origin($url);
+
+        return $origin !== null && $origin === $this->sitePortrait->origin();
     }
 
     /** Records the first successful status call (§4.5). */
@@ -375,6 +454,7 @@ class PairingManager
         $pairing = $this->active();
         Pairing::query()->delete();
         Nonce::clear();
+        ErrorsAuthorization::changed(started: false);
 
         if ($pairing !== null) {
             event(new PairingRevoked($pairing));

@@ -36,11 +36,12 @@ class ErrorsCommand extends Command
             $this->components->info('Counters reset: collecting since now.');
         }
 
-        $allowed = ErrorsExtension::allowedOrigins();
+        $configured = ErrorsExtension::configuredOrigins();
         $pairing = $pairings->active();
         $origin = ErrorsExtension::serviceOrigin($pairing);
 
-        $this->components->twoColumnDetail('Allowed services (SITE_PORTRAIT_ERROR_SERVICES)', $allowed === [] ? 'none' : implode(', ', $allowed));
+        $this->components->twoColumnDetail('Allowed services (SITE_PORTRAIT_ERROR_SERVICES)', $configured === [] ? 'none' : implode(', ', $configured));
+        $this->components->twoColumnDetail('Allowed on the administration page', $pairing?->errors_enabled_at !== null ? 'since '.$pairing->errors_enabled_at->toDateTimeString() : 'no');
         $this->components->twoColumnDetail('Connected service', $origin ?? 'not connected');
         $this->components->twoColumnDetail('Shared with the connected service', $extension->enabledFor($pairing) ? '<fg=green>yes</>' : 'no');
 

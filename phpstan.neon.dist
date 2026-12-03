@@ -9,3 +9,7 @@ parameters:
         - database
     tmpDir: build/phpstan
     treatPhpDocTypesAsCertain: false
+    # Filament and Nova are optional: their signatures, for the integrations.
+    scanFiles:
+        - stubs/phpstan/filament.php
+        - stubs/phpstan/nova.php

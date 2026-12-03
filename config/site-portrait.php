@@ -54,6 +54,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Administration page
+    |--------------------------------------------------------------------------
+    |
+    | A page of the application (default /site-portrait) to connect it, choose
+    | the shared data and the error counters, and disconnect, without Artisan.
+    | Linked from Filament (SitePortraitPlugin) or Nova (SitePortraitTool).
+    |
+    | Who may open it: when the application defines the "manageSitePortrait"
+    | ability (Gate), it alone decides, for the user of "guard" (null: the
+    | default guard). Otherwise the users of a Filament panel that has the
+    | plugin, and Nova users. Otherwise nobody. Connecting also requires
+    | approving on the service with an account of the service.
+    |
+    | "service_url" pre-fills the address of the service.
+    |
+    */
+
+    'admin' => [
+        'enabled' => env('SITE_PORTRAIT_ADMIN', true),
+        'path' => env('SITE_PORTRAIT_ADMIN_PATH', 'site-portrait'),
+        'middleware' => ['web'],
+        'guard' => null,
+        'service_url' => env('SITE_PORTRAIT_SERVICE_URL'),
+    ],
+
+    // Schedule site-portrait:prune daily from the package (false: schedule it yourself).
+    'schedule_prune' => env('SITE_PORTRAIT_SCHEDULE_PRUNE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Scopes and their collectors
     |--------------------------------------------------------------------------
     |
@@ -117,9 +147,10 @@ return [
     | Errors logged at warning level and above, and deprecations, are counted
     | per UTC day in the cache (counters only: never a message, a trace, an
     | absolute path or request data). They are added to the portrait only for
-    | the services listed here, by origin (e.g. https://continuum.example):
+    | the connected service when sharing is ticked on the administration page,
+    | and for the services listed here, by origin (e.g. https://continuum.example):
     | comma-separated in SITE_PORTRAIT_ERROR_SERVICES. Other services get
-    | {"version": 1, "enabled": false}. While the list is empty, nothing is
+    | {"version": 1, "enabled": false}. While no service is allowed, nothing is
     | counted and nothing is hooked into the logger. Changing the list starts
     | from empty counters; after a pause with the same list, run
     | "php artisan site-portrait:errors --reset".

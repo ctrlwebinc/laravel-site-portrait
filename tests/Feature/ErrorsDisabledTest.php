@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ctrlweb\SitePortrait\Tests\Feature;
 
 use Ctrlweb\SitePortrait\Errors\DeprecationTap;
+use Ctrlweb\SitePortrait\Errors\ErrorsAuthorization;
 use Ctrlweb\SitePortrait\Errors\ErrorsExtension;
 use Ctrlweb\SitePortrait\Errors\ErrorStore;
 use Ctrlweb\SitePortrait\Errors\ErrorTracker;
@@ -32,7 +33,9 @@ class ErrorsDisabledTest extends TestCase
         $this->assertFalse($this->app->resolved(ErrorTracker::class), 'no listener: the tracker is never created');
         $this->assertNotContains(DeprecationTap::class, (array) config('logging.channels.deprecations.tap'));
         $this->assertNull($this->app->make(ErrorStore::class)->since());
-        $this->assertSame([], $this->errorKeys(), 'nothing written to the cache');
+        // Only the (empty) authorization of the administration page, cached once.
+        $this->assertSame([ErrorsAuthorization::CACHE_KEY], $this->errorKeys(), 'no counter written to the cache');
+        $this->assertSame([], Cache::get(ErrorsAuthorization::CACHE_KEY));
 
         $this->assertSame(['version' => 1, 'enabled' => false], $this->app->make(ErrorsExtension::class)->build($this->createPairing()));
     }
