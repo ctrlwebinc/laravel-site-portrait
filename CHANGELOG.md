@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
 ### Added
 
 - Administration page `/site-portrait`: find the service, choose the shared
@@ -73,6 +75,7 @@ First stable release.
   `site-portrait:errors --reset` does it after a pause;
   `site-portrait:errors` shows the state.
 
-[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.1...HEAD
+[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.1...1.1.0
 [1.0.1]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/ctrlwebinc/laravel-site-portrait/releases/tag/1.0.0
