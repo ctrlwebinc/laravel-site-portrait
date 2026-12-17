@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-17
+
+### Fixed
+
+- The Filament and Nova menus no longer link to the administration page when
+  it does not exist (`SITE_PORTRAIT_ENABLED=false` or
+  `SITE_PORTRAIT_ADMIN=false`): the missing route made every page of the back
+  office fail with a 500 error.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
@@ -75,7 +84,8 @@ First stable release.
   `site-portrait:errors --reset` does it after a pause;
   `site-portrait:errors` shows the state.
 
-[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.1.1...HEAD
+[1.1.1]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.1...1.1.0
 [1.0.1]: https://github.com/ctrlwebinc/laravel-site-portrait/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/ctrlwebinc/laravel-site-portrait/releases/tag/1.0.0

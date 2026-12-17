@@ -36,6 +36,8 @@ namespace Laravel\Nova {
 }
 
 namespace Laravel\Nova\Menu {
+    use Illuminate\Http\Request;
+
     class MenuSection
     {
         /**
@@ -47,6 +49,15 @@ namespace Laravel\Nova\Menu {
         }
 
         public function collapsable(): static
+        {
+            return $this;
+        }
+
+        /**
+         * @param  \Closure(Request): bool  $callback
+         * @return $this
+         */
+        public function canSee(\Closure $callback)
         {
             return $this;
         }

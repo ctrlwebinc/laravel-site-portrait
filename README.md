@@ -94,7 +94,8 @@ Opening the page is not enough to connect: the connection must then be
 approved on the service, with an account of the service.
 
 Options (`config/site-portrait.php`, `admin`): `SITE_PORTRAIT_ADMIN=false`
-removes the page, `SITE_PORTRAIT_ADMIN_PATH` moves it, `SITE_PORTRAIT_SERVICE_URL`
+removes the page and its menu links (so does `SITE_PORTRAIT_ENABLED=false`,
+with every endpoint), `SITE_PORTRAIT_ADMIN_PATH` moves it, `SITE_PORTRAIT_SERVICE_URL`
 pre-fills the address of the service, `admin.middleware` (default `['web']`)
 and `admin.guard` (the guard of the `manageSitePortrait` check).
 

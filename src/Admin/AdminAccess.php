@@ -26,12 +26,23 @@ class AdminAccess
 {
     public const ABILITY = 'manageSitePortrait';
 
+    public const ROUTE = 'site-portrait.admin.show';
+
     /** @var list<AdminIntegration> */
     protected array $integrations;
 
     public function __construct()
     {
         $this->integrations = [new FilamentAccess, new NovaAccess];
+    }
+
+    /**
+     * Whether the page exists: not with site-portrait.enabled or
+     * site-portrait.admin.enabled off. Menus must not link to it otherwise.
+     */
+    public static function pageExists(): bool
+    {
+        return Route::has(self::ROUTE);
     }
 
     /** Adds a back office (checked before the built-in ones). */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ctrlweb\SitePortrait\Filament;
 
 use Closure;
+use Ctrlweb\SitePortrait\Admin\AdminAccess;
 use Filament\Contracts\Plugin;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Navigation\NavigationItem;
@@ -83,11 +84,16 @@ class SitePortraitPlugin implements Plugin
     {
         $panel->navigationItems([
             NavigationItem::make(fn (): string => (string) __('site-portrait::admin.menu'))
-                ->url(fn (): string => route('site-portrait.admin.show'))
+                ->url(fn (): string => route(AdminAccess::ROUTE))
                 ->icon($this->navigationIcon)
                 ->group($this->navigationGroup)
                 ->sort($this->navigationSort)
                 ->visible(function () use ($panel): bool {
+                    // Filament only resolves the URL of visible items.
+                    if (! AdminAccess::pageExists()) {
+                        return false;
+                    }
+
                     $user = $panel->auth()->user();
 
                     return $user !== null && $this->allows($user, $panel);

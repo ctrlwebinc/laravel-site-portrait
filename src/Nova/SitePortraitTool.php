@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ctrlweb\SitePortrait\Nova;
 
+use Ctrlweb\SitePortrait\Admin\AdminAccess;
 use Illuminate\Http\Request;
 use Laravel\Nova\Menu\MenuItem;
 use Laravel\Nova\Menu\MenuSection;
@@ -26,8 +27,11 @@ class SitePortraitTool extends Tool
      */
     public function menu(Request $request)
     {
-        return MenuSection::make((string) __('site-portrait::admin.menu'), [
-            MenuItem::externalLink((string) __('site-portrait::admin.menu_item'), route('site-portrait.admin.show')),
-        ], 'server')->collapsable();
+        // Without the page (disabled), an empty section that Nova hides.
+        $exists = AdminAccess::pageExists();
+
+        return MenuSection::make((string) __('site-portrait::admin.menu'), $exists ? [
+            MenuItem::externalLink((string) __('site-portrait::admin.menu_item'), route(AdminAccess::ROUTE)),
+        ] : [], 'server')->collapsable()->canSee(fn (): bool => $exists);
     }
 }
